@@ -18,8 +18,6 @@ project_dir = Path(__file__).resolve().parent
 kinetics_file = project_dir / "data" / "SoF-Coursework-26-27-KineticData.csv"
 df = pd.read_csv(kinetics_file)
 
-print(df)
-
 S = df["Supersaturation [-]"]
 G = df["Growth rate [μm s^{-1}]"]
 J = df["Nucleation rate [s^{-1} kg^{-1}]"]
@@ -44,13 +42,13 @@ def model_G(S, k1, k2):
     return k1 * ((S - 1) ** k2)
 params_G, covariance_G = curve_fit(model_G, S, G)
 k1, k2 = params_G
-print("Fitted parameters for G: k1 =", k1, ", k2 =", k2)
+#print("Fitted parameters for G: k1 =", k1, ", k2 =", k2)
 
 def model_J(S, A, B):
     return A * np.exp(-B / (np.log(S) ** 2))
 params_J, covariance_J = curve_fit(model_J, S, J)
 A, B = params_J
-print("Fitted parameters for J: A =", A, ", B =", B)
+#print("Fitted parameters for J: A =", A, ", B =", B)
 
 #plotting fitted models
 S_fit = np.linspace(min(S) + 0.0001, max(S), 100)
