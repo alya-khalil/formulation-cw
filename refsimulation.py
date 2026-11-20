@@ -12,7 +12,7 @@ from scipy.integrate import solve_ivp, quad
 from kinetics import k1, k2, A, B
 
 #Initial operating conditions
-init_conc = 8            #g kg^-1
+init_conc = 8           #g kg^-1
 temp = 15                #°C
 
 #Seed parameters
@@ -26,8 +26,8 @@ shape_factor = np.pi/4
 
 #Numerical parameters
 max_length = 500         #µm
-bin_length = 1           #µm
-sim_time = 100        #s
+bin_length = 1         #µm
+sim_time = 86400       #s
 
 #Reference run - solid phase
 
@@ -45,12 +45,6 @@ cryst_mass = cryst_rho*shape_factor*L**3
 #Scale so total mass = 1g
 N = N*seed_mass / np.sum(N*cryst_mass)   #N is the number of crystals in each bin
 
-#Plotting PSD at t=0
-plt.plot(L, N)
-plt.xlabel("Length, L [µm]")
-plt.ylabel("Crystals per bin [-]")
-plt.show()
-
 #Crystals per µm, f0 is initial seed distribution
 dL = bin_length
 f0 = N / dL
@@ -61,7 +55,7 @@ b = 0.0359      #/C
 eq_conc = a*np.exp(b*temp)      #g/kg
 
 #Defining function     
-def pbe_solid(t, y):      #edit - adding liquid phase calcs into this function because of recursion
+def pbe(t, y):      #edit - adding liquid phase calcs into this function because of recursion
     f = y[:n_bins]
     c = y[-1]
 
@@ -81,20 +75,20 @@ def pbe_solid(t, y):      #edit - adding liquid phase calcs into this function b
     dc_dt = -cryst_rho * shape_factor * dm3_dt
     return np.r_[df_dt, dc_dt]
 
-#Solving 
-'''
-J_in = 0.0                    #J set to 0 for now
-G = 1.0                       #G made up constant for now
-t_end = 100                  
-t_snap = [0, 25, 50, 100]
-'''
 
 y0 = np.r_[f0, init_conc]
-t_eval = np.linspace(0, sim_time, 1000)
+t_eval = np.r_[0, np.geomspace(1, sim_time, 1000)]
 
-sol = solve_ivp(pbe_solid, [0, sim_time], y0, t_eval=t_eval)
+sol = solve_ivp(pbe, [0, sim_time], y0, t_eval=t_eval, rtol=1e-8, atol=1e-10)
 f_sol = sol.y[:n_bins, :]
 c_sol = sol.y[-1, :]
+
+#Calculating process time
+frac = (init_conc - c_sol) / (init_conc - c_sol[-1])
+t_90 = sol.t[np.argmax(frac >= 0.90)]
+t_99 = sol.t[np.argmax(frac >= 0.99)]
+print(f"90% complete at {t_90:.1f} s, 99% complete at {t_99:.1f} s")
+
 
 plt.plot(sol.t, c_sol)
 plt.ylim(bottom = 0)
@@ -104,13 +98,111 @@ plt.show()
 
 
 #Plotting PSD at each timestamp 
-for i, t in enumerate(sol.t):
-    max_diff = np.max(f_sol[:,0]) - np.max(f_sol[:,-1])
-    #if i % 100 == 0 or i == 0 or i == len(sol.t) - 1:           #plots at regular time intervals
-    if (np.max(f_sol[:, 0]) - np.max(f_sol[:,i])) % (max_diff / 5) < 100 or i == 0 or i == len(sol.t) - 1:      #plots at regular intervals of max f value
-        plt.plot(L, f_sol[:,i], label=f"t={t:.0f}s")
+snap_fracs = [0, 0.05, 0.1, 0.25, 0.5, 1.0]
+
+for fr in snap_fracs:
+    i = np.argmin(abs(sol.t - fr * t_99))
+    plt.plot(L, f_sol[:, i], label=f"t={sol.t[i]:.0f}s")
 plt.xlabel("Length, L[µm]")
 plt.ylabel("f [µm$^{-1}$]") 
 plt.legend()
+plt.grid()
 plt.show()
+
+
+#Method of Moments Approximate Solution
+def mom(t,y):
+    m0, m1, m2, m3, m4, c=y
+    S = c / eq_conc
+    if S > 1:
+        G= k1 * (S-1)**k2
+        J= A * np.exp(-B / np.log(S)**2)
+    else:
+        G, J = 0.0, 0.0
+    dm0_dt = J
+    dm1_dt = 1 * G * m0
+    dm2_dt = 2 * G * m1
+    dm3_dt = 3 * G * m2
+    dm4_dt = 4 * G * m3
+    dc_dt = -cryst_rho * shape_factor * dm3_dt
+    
+    return [dm0_dt, dm1_dt, dm2_dt, dm3_dt, dm4_dt, dc_dt]
+
+m0_init = np.sum(f0 * dL)
+m1_init = np.sum(L * f0 * dL)
+m2_init = np.sum(L**2 * f0 * dL)
+m3_init = np.sum(L**3 * f0 * dL)
+m4_init = np.sum(L**4 * f0 * dL)
+
+y0_mom = [m0_init, m1_init, m2_init, m3_init, m4_init, init_conc]
+
+sol_mom = solve_ivp(mom, [0, sim_time], y0_mom, t_eval=t_eval, rtol=1e-8, atol=1e-10)
+m0_mom, m1_mom, m2_mom, m3_mom, m4_mom, c_mom = sol_mom.y
+
+
+#Moments of PBE Solution
+L_col = L.reshape(-1,1)
+
+m0_pbe = np.sum(f_sol * dL, axis=0)
+m1_pbe = np.sum(L_col * f_sol * dL, axis=0)
+m2_pbe = np.sum(L_col**2 * f_sol * dL, axis=0)
+m3_pbe = np.sum(L_col**3 * f_sol * dL, axis=0)
+m4_pbe = np.sum(L_col**4 * f_sol *dL, axis=0)
+
+
+#Other Quantities of Interest
+L_num_mom = m1_mom / m0_mom    #Number-weighted average length
+L_vol_mom = m4_mom / m3_mom    #Volume-weighted average length
+L_num_pbe = m1_pbe / m0_pbe 
+L_vol_pbe = m4_pbe / m3_pbe
+
+
+#Comparing MoM to PBE: Average Relative Error of Individual Moments Over Time 
+moments_pbe = np.array([m0_pbe, m1_pbe, m2_pbe, m3_pbe, m4_pbe, L_num_pbe, L_vol_pbe])
+moments_mom = np.array([m0_mom, m1_mom, m2_mom, m3_mom, m4_mom,L_num_mom, L_vol_mom])
+
+
+names = ["m0", "m1", "m2", "m3", "m4", "Number-weighted average length", "Volume-weighted average length"]
+
+errors = np.abs((moments_pbe - moments_mom) / moments_pbe)*100
+
+for i, name in enumerate(names):
+    print(f"{name}: Average relative error = {np.mean(errors[i]):.2f}%")
+    
+c_error = np.abs((c_sol-c_mom) / c_sol) *100
+
+print(f"Average concentration error: {np.mean(c_error):.2f}%")
+    
+
+#Plotting Concentration vs Time (PBE vs MoM) between time 0 and 100s 
+plt.figure(figsize=(8,5))
+
+plt.plot(sol.t, c_sol, label="PBE")
+plt.plot(sol_mom.t, c_mom, "o", ms=3, color = 'orange', markevery=10, label="MoM")
+plt.axhline(y=eq_conc, color='grey', linestyle='--', label="Equilibrium Concentration, c* (g/kg)")
+
+plt.xlim(0,100)
+plt.ylim(5,8.2)
+plt.xlabel("Time [s]")
+plt.ylabel("Concentration [g/kg]")
+plt.legend()
+plt.grid()
+plt.show()
+
+
+#Plotting Concentration vs Time (PBE vs MoM) between time 0 and 86400s 
+plt.figure(figsize=(8,5))
+
+plt.plot(sol.t, c_sol, label="PBE")
+plt.plot(sol_mom.t, c_mom, "o", ms=3, color = 'orange', markevery=10, label="MoM")
+plt.axhline(y=eq_conc, color='grey', linestyle='--', label="Equilibrium Concentration, c* (g/kg)")
+
+plt.xlabel("Time [s]")
+plt.ylabel("Concentration [g/kg]")
+plt.legend()
+plt.grid()
+plt.show()
+
+
+
 
