@@ -203,6 +203,55 @@ plt.legend()
 plt.grid()
 plt.show()
 
+#sensetivity analysis for initial concentration and temperature
+def time_sens(C0, T):
 
+    eq_conc = a*np.exp(b*T)
 
+    def conc_sens(t, y):
+        f = y[:n_bins]
+        c = y[-1]
 
+        S = c/eq_conc
+
+        J = A * np.exp(-B / (np.log(S) ** 2)) if S > 1 else 0
+        G = k1 * (S - 1) ** k2 if S > 1 else 0
+        G_valid = np.nan_to_num(G, nan=0.0)
+
+        F = np.zeros(n_bins + 1)
+        F[0] = J
+        F[1:] = G_valid*f
+        df_dt = (F[:-1] - F[1:]) / dL   
+
+        dm3_dt = np.sum(L ** 3 * df_dt * dL)
+
+        dc_dt = -cryst_rho * shape_factor * dm3_dt
+        return dc_dt
+
+    y0 = np.r_[f0, C0]
+    t_eval = np.r_[0, np.geomspace(1, sim_time, 1000)]
+    sol_sens = solve_ivp(conc_sens, [0, sim_time], y0, t_eval=t_eval)
+    c_sol = sol_sens.y[-1,:]
+
+    frac = (C0 - c_sol) / (C0 - c_sol[-1])
+    t_99 = sol_sens.t[np.argmax(frac >= 0.99)]
+    return t_99
+
+#range of initial concentrations and temperatures for sensitivity analysis
+T_range = np.linspace(-5, 15, 20)
+C0_range = np.linspace(7, 17, 20)
+
+C0_grid, T_grid = np.meshgrid(C0_range, T_range)
+time_grid = np.zeros_like(C0_grid)
+
+for i in range(len(T_range)):
+    for j in range(len(C0_range)):
+        time_grid[i, j] = time_sens(C0_range[j], T_range[i])
+
+#plotting contour plot of time to 99% completion as a function of initial concentration and temperature
+plt.contourf(C0_grid, T_grid, time_grid, levels=20, cmap='viridis')
+plt.colorbar(label='Time to 99% Completion [s]')
+plt.xlabel('Initial Concentration [g/kg]')
+plt.ylabel('Temperature [°C]')
+plt.title('Sensitivity Analysis: Time to 99% Completion')
+plt.show()
