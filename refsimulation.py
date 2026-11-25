@@ -235,11 +235,13 @@ def time_sens(C0, T):
 
     frac = (C0 - c_sol) / (C0 - c_sol[-1])
     t_99 = sol_sens.t[np.argmax(frac >= 0.99)]
-    return t_99
+    C_99 = c_sol[np.argmax(frac >= 0.99)]
+    C_diff = C0 - C_99
+    return C_diff/t_99
 
 #range of initial concentrations and temperatures for sensitivity analysis
-T_range = np.linspace(-5, 15, 20)
-C0_range = np.linspace(7, 17, 20)
+T_range = np.linspace(0, 15, 20)
+C0_range = np.linspace(7, 27, 20)
 
 C0_grid, T_grid = np.meshgrid(C0_range, T_range)
 time_grid = np.zeros_like(C0_grid)
@@ -250,8 +252,8 @@ for i in range(len(T_range)):
 
 #plotting contour plot of time to 99% completion as a function of initial concentration and temperature
 plt.contourf(C0_grid, T_grid, time_grid, levels=20, cmap='viridis')
-plt.colorbar(label='Time to 99% Completion [s]')
+plt.colorbar(label='Average crystal production rate [g/kg/s]')
 plt.xlabel('Initial Concentration [g/kg]')
 plt.ylabel('Temperature [°C]')
-plt.title('Sensitivity Analysis: Time to 99% Completion')
+plt.title('Sensitivity Analysis: average production rate at time of 99% Completion')
 plt.show()
