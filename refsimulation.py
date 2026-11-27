@@ -8,11 +8,10 @@ Created on Wed Nov  4 22:37:55 2026
 
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.integrate import solve_ivp, quad
-from kinetics import k1, k2, A, B
+from scipy.integrate import solve_ivp
 
 #Initial operating conditions
-init_conc = 8           #g kg^-1
+init_conc = 12           #g kg^-1
 temp = 15                #°C
 
 #Seed parameters
@@ -48,6 +47,12 @@ N = N*seed_mass / np.sum(N*cryst_mass)   #N is the number of crystals in each bi
 #Crystals per µm, f0 is initial seed distribution
 dL = bin_length
 f0 = N / dL
+
+#fitted parameters from the kinetics data
+k1 = 25.41390836073696
+k2 = 1.3194922765155277
+A = 139999741.16005206
+B = 9.999998298123327
 
 #adding liquid phase parameters
 a = 3.37        #g/kg
@@ -240,8 +245,8 @@ def time_sens(C0, T):
     return C_diff/t_99
 
 #range of initial concentrations and temperatures for sensitivity analysis
-T_range = np.linspace(0, 15, 20)
-C0_range = np.linspace(7, 27, 20)
+T_range = np.linspace(13, 18, 20)
+C0_range = np.linspace(7, 12, 20)
 
 C0_grid, T_grid = np.meshgrid(C0_range, T_range)
 time_grid = np.zeros_like(C0_grid)
@@ -251,7 +256,7 @@ for i in range(len(T_range)):
         time_grid[i, j] = time_sens(C0_range[j], T_range[i])
 
 #plotting contour plot of time to 99% completion as a function of initial concentration and temperature
-plt.contourf(C0_grid, T_grid, time_grid, levels=20, cmap='viridis')
+plt.contourf(C0_grid, T_grid, time_grid, levels=30, cmap='viridis')
 plt.colorbar(label='Average crystal production rate [g/kg/s]')
 plt.xlabel('Initial Concentration [g/kg]')
 plt.ylabel('Temperature [°C]')
