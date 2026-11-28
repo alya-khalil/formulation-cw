@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 
 #Initial operating conditions
-init_conc = 8           #g kg^-1
+init_conc = 8         #g kg^-1
 temp = 15                #°C
 
 #Seed parameters
@@ -28,7 +28,7 @@ max_length = 500         #µm
 bin_length = 1         #µm
 sim_time = 86400       #s
 
-#Reference run - solid phase
+#Reference run 
 
 #Bins
 L_edges = np.arange(0, max_length + bin_length, bin_length)
@@ -90,17 +90,9 @@ c_sol = sol.y[-1, :]
 
 #Calculating process time
 frac = (init_conc - c_sol) / (init_conc - c_sol[-1])
-t_90 = sol.t[np.argmax(frac >= 0.90)]
 t_99 = sol.t[np.argmax(frac >= 0.99)]
-print(f"90% complete at {t_90:.1f} s, 99% complete at {t_99:.1f} s")
+print(f"99% complete at {t_99:.1f} s")
 
-'''
-plt.plot(sol.t, c_sol)
-plt.ylim(bottom = 0)
-plt.xlabel("Time [s]")
-plt.ylabel("Concentration [g/kg]")
-plt.show()
-'''
 
 #Plotting PSD at each timestamp 
 snap_fracs = [0, 0.05, 0.1, 0.25, 1.0]
@@ -117,73 +109,92 @@ plt.show()
 
 #Method of Moments Approximate Solution
 def mom(t,y):
-    m0, m1, m2, m3, m4, c=y
+    m0, m1, m2, m3, c=y
     S = c / eq_conc
-    if S > 1:
-        G= k1 * (S-1)**k2
-        J= A * np.exp(-B / np.log(S)**2)
-    else:
-        G, J = 0.0, 0.0
+    
+    J = A * np.exp(-B / (np.log(S) ** 2))
+    G = k1 * (S - 1) ** k2
+    G_valid = np.nan_to_num(G, nan=0.0)
+    
     dm0_dt = J
-    dm1_dt = 1 * G * m0
-    dm2_dt = 2 * G * m1
-    dm3_dt = 3 * G * m2
-    dm4_dt = 4 * G * m3
+    dm1_dt = 1 * G_valid * m0
+    dm2_dt = 2 * G_valid * m1
+    dm3_dt = 3 * G_valid * m2
     dc_dt = -cryst_rho * shape_factor * dm3_dt
     
-    return [dm0_dt, dm1_dt, dm2_dt, dm3_dt, dm4_dt, dc_dt]
+    return [dm0_dt, dm1_dt, dm2_dt, dm3_dt, dc_dt]
 
 m0_init = np.sum(f0 * dL)
 m1_init = np.sum(L * f0 * dL)
 m2_init = np.sum(L**2 * f0 * dL)
 m3_init = np.sum(L**3 * f0 * dL)
-m4_init = np.sum(L**4 * f0 * dL)
 
-y0_mom = [m0_init, m1_init, m2_init, m3_init, m4_init, init_conc]
+y0_mom = [m0_init, m1_init, m2_init, m3_init, init_conc]
 
 sol_mom = solve_ivp(mom, [0, sim_time], y0_mom, t_eval=t_eval, rtol=1e-8, atol=1e-10)
-m0_mom, m1_mom, m2_mom, m3_mom, m4_mom, c_mom = sol_mom.y
+m0_mom, m1_mom, m2_mom, m3_mom, c_mom = sol_mom.y
 
 
-#Moments of PBE Solution
+#Moments of PBE solution
 L_col = L.reshape(-1,1)
 
 m0_pbe = np.sum(f_sol * dL, axis=0)
 m1_pbe = np.sum(L_col * f_sol * dL, axis=0)
 m2_pbe = np.sum(L_col**2 * f_sol * dL, axis=0)
 m3_pbe = np.sum(L_col**3 * f_sol * dL, axis=0)
-m4_pbe = np.sum(L_col**4 * f_sol *dL, axis=0)
 
 
-#Other Quantities of Interest
-L_num_mom = m1_mom / m0_mom    #Number-weighted average length
-L_vol_mom = m4_mom / m3_mom    #Volume-weighted average length
-L_num_pbe = m1_pbe / m0_pbe 
-L_vol_pbe = m4_pbe / m3_pbe
+#Comparing MoM to PBE: average relative error and maximum error of individual moments over time 
+moments_pbe = np.array([m0_pbe, m1_pbe, m2_pbe, m3_pbe])
+moments_mom = np.array([m0_mom, m1_mom, m2_mom, m3_mom])
 
+names = ["m0", "m1", "m2", "m3"]
 
-#Comparing MoM to PBE: Average Relative Error of Individual Moments Over Time 
-moments_pbe = np.array([m0_pbe, m1_pbe, m2_pbe, m3_pbe, m4_pbe, L_num_pbe, L_vol_pbe])
-moments_mom = np.array([m0_mom, m1_mom, m2_mom, m3_mom, m4_mom,L_num_mom, L_vol_mom])
-
-
-names = ["m0", "m1", "m2", "m3", "m4", "Number-weighted average length", "Volume-weighted average length"]
-
-errors = np.abs((moments_pbe - moments_mom) / moments_pbe)*100
+errors = np.abs((moments_pbe - moments_mom) / moments_mom)*100
 
 for i, name in enumerate(names):
     print(f"{name}: Average relative error = {np.mean(errors[i]):.2f}%")
     
-c_error = np.abs((c_sol-c_mom) / c_sol) *100
+c_error = np.abs((c_sol-c_mom) / c_mom) *100
 
 print(f"Average concentration error: {np.mean(c_error):.2f}%")
-    
+
+for i, name in enumerate(names):
+    print(f"{name}: Maximum relative error = {np.max(errors[i]):.2f}%")
+
+print(f"Maximum concentration error: {np.max(c_error):.2f}%")
+
+#Plotting m1 and m3 (PBE vs MoM) 
+fig, ax1 = plt.subplots(figsize=(7, 4))
+ax2 = ax1.twinx()
+
+ax1.plot(sol.t, m1_pbe, color="tab:blue", label="m1 PBE")
+ax1.plot(sol_mom.t, m1_mom, "o", ms=3, color="tab:blue", markevery=10, label="m1 MoM")
+ax1.set_xlabel("Time [s]")
+ax1.set_ylabel("m$_1$ [# µm]", color="tab:blue")
+ax1.tick_params(axis="y", labelcolor="tab:blue")
+
+
+ax2.plot(sol.t, m3_pbe, color="tab:red", label="m3 PBE")
+ax2.plot(sol_mom.t, m3_mom, "s", ms=3, color="tab:red", markevery=10, label="m3 MoM")
+ax2.set_ylabel("m$_3$ [# µm$^3$]", color="tab:red")
+ax2.tick_params(axis="y", labelcolor="tab:red")
+
+ax1.set_xlim(0, 100)
+ax1.grid(alpha=0.3)
+
+h1, l1 = ax1.get_legend_handles_labels()
+h2, l2 = ax2.get_legend_handles_labels()
+ax1.legend(h1 + h2, l1 + l2, loc="best")
+
+plt.tight_layout()
+plt.show()
 
 #Plotting Concentration vs Time (PBE vs MoM) between time 0 and 100s 
 plt.figure(figsize=(8,5))
 
 plt.plot(sol.t, c_sol, label="PBE")
-plt.plot(sol_mom.t, c_mom, "o", ms=3, color = 'orange', markevery=10, label="MoM")
+plt.plot(sol_mom.t, c_mom, "o", ms=3, color = 'red', markevery=10, label="MoM")
 plt.axhline(y=eq_conc, color='grey', linestyle='--', label="Equilibrium Concentration, c* [g kg$^{-1}$]")
 
 plt.xlim(0,100)
@@ -194,20 +205,6 @@ plt.legend()
 plt.grid()
 plt.show()
 
-'''
-#Plotting Concentration vs Time (PBE vs MoM) between time 0 and 86400s 
-plt.figure(figsize=(8,5))
-
-plt.plot(sol.t, c_sol, label="PBE")
-plt.plot(sol_mom.t, c_mom, "o", ms=3, color = 'orange', markevery=10, label="MoM")
-plt.axhline(y=eq_conc, color='grey', linestyle='--', label="Equilibrium Concentration, c* [g kg$^{-1}$]")
-
-plt.xlabel("Time [s]")
-plt.ylabel("Concentration [g kg$^{-1}$]")
-plt.legend()
-plt.grid()
-plt.show()
-'''
 #sensetivity analysis for initial concentration and temperature
 def time_sens(C0, T):
 
