@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 
 #Initial operating conditions
-init_conc = 12           #g kg^-1
+init_conc = 8           #g kg^-1
 temp = 15                #°C
 
 #Seed parameters
@@ -94,16 +94,16 @@ t_90 = sol.t[np.argmax(frac >= 0.90)]
 t_99 = sol.t[np.argmax(frac >= 0.99)]
 print(f"90% complete at {t_90:.1f} s, 99% complete at {t_99:.1f} s")
 
-
+'''
 plt.plot(sol.t, c_sol)
 plt.ylim(bottom = 0)
 plt.xlabel("Time [s]")
 plt.ylabel("Concentration [g/kg]")
 plt.show()
-
+'''
 
 #Plotting PSD at each timestamp 
-snap_fracs = [0, 0.05, 0.1, 0.25, 0.5, 1.0]
+snap_fracs = [0, 0.05, 0.1, 0.25, 1.0]
 
 for fr in snap_fracs:
     i = np.argmin(abs(sol.t - fr * t_99))
@@ -184,30 +184,30 @@ plt.figure(figsize=(8,5))
 
 plt.plot(sol.t, c_sol, label="PBE")
 plt.plot(sol_mom.t, c_mom, "o", ms=3, color = 'orange', markevery=10, label="MoM")
-plt.axhline(y=eq_conc, color='grey', linestyle='--', label="Equilibrium Concentration, c* (g/kg)")
+plt.axhline(y=eq_conc, color='grey', linestyle='--', label="Equilibrium Concentration, c* [g kg$^{-1}$]")
 
 plt.xlim(0,100)
 plt.ylim(5,8.2)
 plt.xlabel("Time [s]")
-plt.ylabel("Concentration [g/kg]")
+plt.ylabel("Concentration [g kg$^{-1}$]")
 plt.legend()
 plt.grid()
 plt.show()
 
-
+'''
 #Plotting Concentration vs Time (PBE vs MoM) between time 0 and 86400s 
 plt.figure(figsize=(8,5))
 
 plt.plot(sol.t, c_sol, label="PBE")
 plt.plot(sol_mom.t, c_mom, "o", ms=3, color = 'orange', markevery=10, label="MoM")
-plt.axhline(y=eq_conc, color='grey', linestyle='--', label="Equilibrium Concentration, c* (g/kg)")
+plt.axhline(y=eq_conc, color='grey', linestyle='--', label="Equilibrium Concentration, c* [g kg$^{-1}$]")
 
 plt.xlabel("Time [s]")
-plt.ylabel("Concentration [g/kg]")
+plt.ylabel("Concentration [g kg$^{-1}$]")
 plt.legend()
 plt.grid()
 plt.show()
-
+'''
 #sensetivity analysis for initial concentration and temperature
 def time_sens(C0, T):
 
@@ -245,7 +245,7 @@ def time_sens(C0, T):
     return C_diff/t_99
 
 #range of initial concentrations and temperatures for sensitivity analysis
-T_range = np.linspace(13, 18, 20)
+T_range = np.linspace(11, 16, 20)
 C0_range = np.linspace(7, 12, 20)
 
 C0_grid, T_grid = np.meshgrid(C0_range, T_range)
@@ -256,9 +256,9 @@ for i in range(len(T_range)):
         time_grid[i, j] = time_sens(C0_range[j], T_range[i])
 
 #plotting contour plot of time to 99% completion as a function of initial concentration and temperature
-plt.contourf(C0_grid, T_grid, time_grid, levels=30, cmap='viridis')
-plt.colorbar(label='Average crystal production rate [g/kg/s]')
-plt.xlabel('Initial Concentration [g/kg]')
+plt.contourf(C0_grid, T_grid, time_grid, levels=20, cmap='viridis')
+plt.colorbar(label='Average crystal production rate [g kg$^{-1}$ s$^{-1}$]')
+plt.xlabel('Initial Concentration [g kg$^{-1}$]')
 plt.ylabel('Temperature [°C]')
 plt.title('Sensitivity Analysis: average production rate at time of 99% Completion')
 plt.show()
