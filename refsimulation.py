@@ -259,3 +259,54 @@ plt.xlabel('Initial Concentration [g kg$^{-1}$]')
 plt.ylabel('Temperature [°C]')
 plt.title('Sensitivity Analysis: average production rate at time of 99% Completion')
 plt.show()
+
+def PBE_sens(C0_test, T_test):
+    eq_conc = a*np.exp(b*T_test)
+
+    def PBE_sens_func(t, y):
+        f = y[:n_bins]
+        c = y[-1]
+
+        S = c/eq_conc
+
+        J = A * np.exp(-B / (np.log(S) ** 2))
+        G = k1 * (S - 1) ** k2
+        G_valid = np.nan_to_num(G, nan=0.0)
+
+        F = np.zeros(n_bins + 1)
+        F[0] = J
+        F[1:] = G_valid*f
+        df_dt = (F[:-1] - F[1:]) / dL
+
+        dm3_dt = np.sum(L ** 3 * df_dt * dL)
+        dc_dt = -cryst_rho * shape_factor * dm3_dt
+
+        return np.r_[df_dt, dc_dt]
+
+
+    y0 = np.r_[f0, C0_test]
+    sol_sens = solve_ivp(PBE_sens_func, (0, 86400), y0, t_eval=(0, 86400))
+    return sol_sens
+
+C0_test_list = [8, 10, 12]
+T_test_list = [15, 13, 11]
+
+plt.plot(L, f_sol[:, 0], label=f"Reference run: C0 = {init_conc} g kg$^-$$^1$, T = {temp}°C")
+for i, index in enumerate(C0_test_list):
+    sol_sens = PBE_sens(C0_test_list[i],15)
+    plt.plot(L, sol_sens.y[:n_bins, 1], '--', label=f"C0 = {C0_test_list[i]} g kg$^-$$^1$")
+plt.xlabel("Length, L[µm]")
+plt.ylabel("f [µm$^{-1}$]") 
+plt.legend()
+plt.grid()
+plt.show()
+
+plt.plot(L, f_sol[:, 0], label=f"Reference run: C0 = {init_conc} g kg$^-$$^1$, T = {temp}°C")
+for i, index in enumerate(C0_test_list):
+    sol_sens = PBE_sens(8, T_test_list[i])
+    plt.plot(L, sol_sens.y[:n_bins, 1], '--', label=f"T = {T_test_list[i]}°C")
+plt.xlabel("Length, L[µm]")
+plt.ylabel("f [µm$^{-1}$]") 
+plt.legend()
+plt.grid()
+plt.show()
