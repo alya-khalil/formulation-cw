@@ -43,25 +43,25 @@ N = 1/(stdv_length*np.sqrt(2*np.pi))*np.exp(-0.5*((L-avg_length)/stdv_length)**2
 cryst_mass = cryst_rho*shape_factor*L**3
 
 #Scale so total mass = 1g
-N = N*seed_mass / np.sum(N*cryst_mass)   #N is the number of crystals in each bin
+N = N*seed_mass / np.sum(N*cryst_mass)   
 
 #Crystals per µm, f0 is initial seed distribution
 dL = bin_length
 f0 = N / dL
 
-#fitted parameters from the kinetics data
+#Fitted parameters from the kinetics data
 k1 = 25.41390836073696
 k2 = 1.3194922765155277
 A = 139999741.16005206
 B = 9.999998298123327
 
-#adding liquid phase parameters
+#Adding liquid phase parameters
 a = 3.37        #g/kg
 b = 0.0359      #/C
 eq_conc = a*np.exp(b*temp)      #g/kg
 
 #Defining function     
-def pbe(t, y):      #edit - adding liquid phase calcs into this function because of recursion
+def pbe(t, y):      
     f = y[:n_bins]
     c = y[-1]
 
@@ -162,7 +162,7 @@ for i, name in enumerate(names):
 
 print(f"Maximum concentration error: {np.max(c_error):.2f}%")
 
-#sensetivity analysis for initial concentration and temperature
+#Sensitivity analysis for initial concentration and temperature
 def time_sens(C0, T):
 
     eq_conc = a*np.exp(b*T)
@@ -198,7 +198,7 @@ def time_sens(C0, T):
     C_diff = C0 - C_99
     return C_diff/t_99
 
-#function to compare final PBE with different initial conditions
+#Function to compare final PBE with different initial conditions
 def PBE_sens(C0_test, T_test):
     eq_conc = a*np.exp(b*T_test)
 
@@ -227,9 +227,7 @@ def PBE_sens(C0_test, T_test):
     sol_sens = solve_ivp(PBE_sens_func, (0, 86400), y0, t_eval=(0, 86400))
     return sol_sens
 
-
-
-#plotting subplots on one figure
+#Plotting subplots on one figure
 fig, ax = plt.subplots(2, 2, figsize=(12, 8))
 fig.subplots_adjust(wspace=0.01, hspace=0.01)
 
@@ -271,7 +269,7 @@ ax[0,1].set_title("B) Comparing concentration vs time calculated using PBE and M
 ax[0,1].legend()
 ax[0,1].grid()
 
-#range of initial concentrations and temperatures for sensitivity analysis
+#Range of initial concentrations and temperatures for sensitivity analysis
 T_range = np.linspace(11, 16, 20)
 C0_range = np.linspace(7, 12, 20)
 
@@ -282,7 +280,7 @@ for i in range(len(T_range)):
     for j in range(len(C0_range)):
         time_grid[i, j] = time_sens(C0_range[j], T_range[i])
 
-#plotting contour plot of time to 99% completion as a function of initial concentration and temperature
+#Plotting contour plot of time to 99% completion as a function of initial concentration and temperature
 contour = ax[1,0].contourf(C0_grid, T_grid, time_grid, levels=20, cmap='viridis')
 cbar = fig.colorbar(contour, ax=ax[1,0])
 cbar.set_label('Average crystal production rate [g kg$^{-1}$ s$^{-1}$]')
@@ -290,11 +288,11 @@ ax[1,0].set_xlabel('Initial Concentration [g kg$^{-1}$]')
 ax[1,0].set_ylabel('Temperature [°C]')
 ax[1,0].set_title('C) Sensitivity analysis: average production rate at time of 99% completion')
 
-#range of initial conditions for comparison
+#Range of initial conditions for comparison
 C0_test_list = [10, 12]
 T_test_list = [13, 11]
 
-#plotting final PBE for each initial condition and comparing with reference case
+#Plotting final PBE for each initial condition and comparing with reference case
 ax[1,1].plot(L, f_sol[:, 0], color="#0BABEB", label=f"Reference run initial PBE")
 ax[1,1].plot(L, f_sol[:, -1], color="#0E3979", label=f"Reference run final PBE")
 for i, index in enumerate(C0_test_list):
