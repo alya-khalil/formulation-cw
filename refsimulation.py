@@ -307,7 +307,7 @@ for i, index in enumerate(C0_test_list):
     ax[1,1].plot(L, sol_sens.y[:n_bins, 1], '--', color=colour, label=f"T = {T_test_list[i]}°C")
 ax[1,1].set_xlabel("Length, L[µm]")
 ax[1,1].set_ylabel("f [µm$^{-1}$]")
-ax[1,1].set_title("D) Sensetivity analysis: comparing the final PBE with varying initial conditions")
+ax[1,1].set_title("D) Sensitivity analysis: comparing the final PBE with varying initial conditions")
 ax[1,1].legend()
 ax[1,1].grid()
 
